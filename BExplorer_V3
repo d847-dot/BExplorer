@@ -1,0 +1,295 @@
+
+--[[
+    BExplorer V3
+    Roblox Studio Plugin
+    Explorer + Properties + Search + Save Instance
+]]
+
+local Selection = game:GetService("Selection")
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
+
+local toolbar = plugin:CreateToolbar("BExplorer")
+local openButton = toolbar:CreateButton(
+    "BExplorer",
+    "Open BExplorer",
+    "rbxassetid://4458901886"
+)
+
+local widgetInfo = DockWidgetPluginGuiInfo.new(
+    Enum.InitialDockState.Left,
+    true,
+    false,
+    700,
+    500,
+    450,
+    300
+)
+
+local widget = plugin:CreateDockWidgetPluginGui(
+    "BExplorer_V3",
+    widgetInfo
+)
+widget.Title = "BExplorer V3"
+
+local gui = Instance.new("Frame")
+gui.Size = UDim2.fromScale(1, 1)
+gui.BackgroundColor3 = Color3.fromRGB(25, 25, 29)
+gui.BorderSizePixel = 0
+gui.Parent = widget
+
+local top = Instance.new("TextLabel")
+top.Size = UDim2.new(1, 0, 0, 38)
+top.BackgroundColor3 = Color3.fromRGB(35, 35, 41)
+top.Text = "  BEXPLORER V3"
+top.TextColor3 = Color3.fromRGB(255, 255, 255)
+top.TextXAlignment = Enum.TextXAlignment.Left
+top.Font = Enum.Font.GothamBold
+top.TextSize = 15
+top.Parent = gui
+
+local search = Instance.new("TextBox")
+search.Position = UDim2.new(0, 8, 0, 46)
+search.Size = UDim2.new(1, -16, 0, 30)
+search.BackgroundColor3 = Color3.fromRGB(42, 42, 49)
+search.TextColor3 = Color3.new(1, 1, 1)
+search.PlaceholderText = "Search instances..."
+search.Text = ""
+search.ClearTextOnFocus = false
+search.Font = Enum.Font.Gotham
+search.TextSize = 13
+search.Parent = gui
+
+local explorer = Instance.new("ScrollingFrame")
+explorer.Position = UDim2.new(0, 8, 0, 84)
+explorer.Size = UDim2.new(0.48, -10, 1, -135)
+explorer.BackgroundColor3 = Color3.fromRGB(31, 31, 36)
+explorer.BorderSizePixel = 0
+explorer.ScrollBarThickness = 5
+explorer.CanvasSize = UDim2.new()
+explorer.Parent = gui
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 2)
+layout.Parent = explorer
+
+local properties = Instance.new("ScrollingFrame")
+properties.Position = UDim2.new(0.5, 2, 0, 84)
+properties.Size = UDim2.new(0.5, -10, 1, -135)
+properties.BackgroundColor3 = Color3.fromRGB(31, 31, 36)
+properties.BorderSizePixel = 0
+properties.ScrollBarThickness = 5
+properties.CanvasSize = UDim2.new()
+properties.Parent = gui
+
+local propLayout = Instance.new("UIListLayout")
+propLayout.Padding = UDim.new(0, 3)
+propLayout.Parent = properties
+
+local status = Instance.new("TextLabel")
+status.Position = UDim2.new(0, 8, 1, -43)
+status.Size = UDim2.new(1, -16, 0, 20)
+status.BackgroundTransparency = 1
+status.TextColor3 = Color3.fromRGB(170, 170, 180)
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Font = Enum.Font.Gotham
+status.TextSize = 11
+status.Text = "Ready"
+status.Parent = gui
+
+local saveButton = Instance.new("TextButton")
+saveButton.Position = UDim2.new(0, 8, 1, -25)
+saveButton.Size = UDim2.new(0.48, -4, 0, 22)
+saveButton.BackgroundColor3 = Color3.fromRGB(65, 95, 155)
+saveButton.TextColor3 = Color3.new(1, 1, 1)
+saveButton.Text = "SAVE INSTANCE"
+saveButton.Font = Enum.Font.GothamBold
+saveButton.TextSize = 11
+saveButton.Parent = gui
+
+local refreshButton = Instance.new("TextButton")
+refreshButton.Position = UDim2.new(0.5, 2, 1, -25)
+refreshButton.Size = UDim2.new(0.5, -10, 0, 22)
+refreshButton.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+refreshButton.TextColor3 = Color3.new(1, 1, 1)
+refreshButton.Text = "REFRESH"
+refreshButton.Font = Enum.Font.GothamBold
+refreshButton.TextSize = 11
+refreshButton.Parent = gui
+
+local selectedObject = nil
+local savedObjects = {}
+
+local function clear(container)
+    for _, child in ipairs(container:GetChildren()) do
+        if child:IsA("GuiObject") then
+            child:Destroy()
+        end
+    end
+end
+
+local function makeRow(parent, text, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -5, 0, 23)
+    button.BackgroundColor3 = Color3.fromRGB(42, 42, 49)
+    button.TextColor3 = Color3.fromRGB(225, 225, 230)
+    button.Text = text
+    button.TextXAlignment = Enum.TextXAlignment.Left
+    button.Font = Enum.Font.Gotham
+    button.TextSize = 11
+    button.Parent = parent
+    button.MouseButton1Click:Connect(callback)
+    return button
+end
+
+local function showProperties(object)
+    clear(properties)
+
+    if not object then
+        return
+    end
+
+    local fields = {
+        "Name",
+        "ClassName",
+        "Archivable",
+    }
+
+    if object:IsA("BasePart") then
+        table.insert(fields, "Anchored")
+        table.insert(fields, "CanCollide")
+        table.insert(fields, "Transparency")
+        table.insert(fields, "Reflectance")
+    end
+
+    if object:IsA("GuiObject") then
+        table.insert(fields, "Visible")
+        table.insert(fields, "BackgroundTransparency")
+    end
+
+    for _, property in ipairs(fields) do
+        local success, value = pcall(function()
+            return object[property]
+        end)
+
+        if success then
+            local row = makeRow(properties,
+                property .. " : " .. tostring(value),
+                function()
+                    if property == "Name" then
+                        local box = Instance.new("TextBox")
+                        box.Size = UDim2.new(1, -8, 0, 25)
+                        box.Text = object.Name
+                        box.Parent = properties
+                        box.FocusLost:Connect(function()
+                            if box.Text ~= "" then
+                                object.Name = box.Text
+                            end
+                            box:Destroy()
+                            showProperties(object)
+                        end)
+                    end
+                end
+            )
+        end
+    end
+
+    properties.CanvasSize = UDim2.new(
+        0, 0, 0, propLayout.AbsoluteContentSize.Y + 10
+    )
+end
+
+local function refreshExplorer()
+    clear(explorer)
+
+    local query = string.lower(search.Text)
+    local count = 0
+
+    local function addObject(object, depth)
+        if query ~= "" and not string.find(
+            string.lower(object.Name), query, 1, true
+        ) then
+            return
+        end
+
+        local indent = string.rep("   ", math.min(depth, 8))
+        local text = indent .. object.Name .. "  [" .. object.ClassName .. "]"
+
+        makeRow(explorer, text, function()
+            selectedObject = object
+            Selection:Set({object})
+            showProperties(object)
+            status.Text = "Selected: " .. object:GetFullName()
+        end)
+
+        count += 1
+    end
+
+    local function walk(parent, depth)
+        for _, child in ipairs(parent:GetChildren()) do
+            addObject(child, depth)
+            if query == "" then
+                walk(child, depth + 1)
+            end
+        end
+    end
+
+    walk(game, 0)
+
+    explorer.CanvasSize = UDim2.new(
+        0, 0, 0, layout.AbsoluteContentSize.Y + 10
+    )
+
+    status.Text = "Instances displayed: " .. count
+end
+
+search:GetPropertyChangedSignal("Text"):Connect(refreshExplorer)
+refreshButton.MouseButton1Click:Connect(refreshExplorer)
+
+saveButton.MouseButton1Click:Connect(function()
+    if not selectedObject then
+        status.Text = "Select an instance first!"
+        return
+    end
+
+    if not selectedObject.Archivable then
+        status.Text = "This instance is not Archivable!"
+        return
+    end
+
+    local success, result = pcall(function()
+        return selectedObject:Clone()
+    end)
+
+    if not success or not result then
+        status.Text = "Could not clone instance."
+        return
+    end
+
+    table.insert(savedObjects, result)
+
+    Selection:Set({result})
+
+    local saveSuccess, saveError = pcall(function()
+        plugin:PromptSaveSelectionAsync("BExplorer_Instance.rbxm")
+    end)
+
+    if saveSuccess then
+        status.Text = "Save dialog opened. Saved items: " .. #savedObjects
+    else
+        status.Text = "Save dialog error: " .. tostring(saveError)
+    end
+end)
+
+Selection.SelectionChanged:Connect(function()
+    local current = Selection:Get()
+    if current[1] then
+        selectedObject = current[1]
+        showProperties(selectedObject)
+    end
+end)
+
+openButton.Click:Connect(function()
+    widget.Enabled = not widget.Enabled
+end)
+
+refreshExplorer()
