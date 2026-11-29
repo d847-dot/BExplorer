@@ -1,142 +1,140 @@
 
 --[[
     BExplorer V3
-    Roblox Studio Plugin
-    Explorer + Properties + Search + Save Instance
+    Client-side Explorer
+    Explorer + Properties + Search + Saved List
 ]]
 
-local Selection = game:GetService("Selection")
-local ChangeHistoryService = game:GetService("ChangeHistoryService")
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
 
-local toolbar = plugin:CreateToolbar("BExplorer")
-local openButton = toolbar:CreateButton(
-    "BExplorer",
-    "Open BExplorer",
-    "rbxassetid://4458901886"
-)
-
-local widgetInfo = DockWidgetPluginGuiInfo.new(
-    Enum.InitialDockState.Left,
-    true,
-    false,
-    700,
-    500,
-    450,
-    300
-)
-
-local widget = plugin:CreateDockWidgetPluginGui(
-    "BExplorer_V3",
-    widgetInfo
-)
-widget.Title = "BExplorer V3"
-
-local gui = Instance.new("Frame")
-gui.Size = UDim2.fromScale(1, 1)
-gui.BackgroundColor3 = Color3.fromRGB(25, 25, 29)
-gui.BorderSizePixel = 0
-gui.Parent = widget
-
-local top = Instance.new("TextLabel")
-top.Size = UDim2.new(1, 0, 0, 38)
-top.BackgroundColor3 = Color3.fromRGB(35, 35, 41)
-top.Text = "  BEXPLORER V3"
-top.TextColor3 = Color3.fromRGB(255, 255, 255)
-top.TextXAlignment = Enum.TextXAlignment.Left
-top.Font = Enum.Font.GothamBold
-top.TextSize = 15
-top.Parent = gui
-
-local search = Instance.new("TextBox")
-search.Position = UDim2.new(0, 8, 0, 46)
-search.Size = UDim2.new(1, -16, 0, 30)
-search.BackgroundColor3 = Color3.fromRGB(42, 42, 49)
-search.TextColor3 = Color3.new(1, 1, 1)
-search.PlaceholderText = "Search instances..."
-search.Text = ""
-search.ClearTextOnFocus = false
-search.Font = Enum.Font.Gotham
-search.TextSize = 13
-search.Parent = gui
-
-local explorer = Instance.new("ScrollingFrame")
-explorer.Position = UDim2.new(0, 8, 0, 84)
-explorer.Size = UDim2.new(0.48, -10, 1, -135)
-explorer.BackgroundColor3 = Color3.fromRGB(31, 31, 36)
-explorer.BorderSizePixel = 0
-explorer.ScrollBarThickness = 5
-explorer.CanvasSize = UDim2.new()
-explorer.Parent = gui
-
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 2)
-layout.Parent = explorer
-
-local properties = Instance.new("ScrollingFrame")
-properties.Position = UDim2.new(0.5, 2, 0, 84)
-properties.Size = UDim2.new(0.5, -10, 1, -135)
-properties.BackgroundColor3 = Color3.fromRGB(31, 31, 36)
-properties.BorderSizePixel = 0
-properties.ScrollBarThickness = 5
-properties.CanvasSize = UDim2.new()
-properties.Parent = gui
-
-local propLayout = Instance.new("UIListLayout")
-propLayout.Padding = UDim.new(0, 3)
-propLayout.Parent = properties
-
-local status = Instance.new("TextLabel")
-status.Position = UDim2.new(0, 8, 1, -43)
-status.Size = UDim2.new(1, -16, 0, 20)
-status.BackgroundTransparency = 1
-status.TextColor3 = Color3.fromRGB(170, 170, 180)
-status.TextXAlignment = Enum.TextXAlignment.Left
-status.Font = Enum.Font.Gotham
-status.TextSize = 11
-status.Text = "Ready"
-status.Parent = gui
-
-local saveButton = Instance.new("TextButton")
-saveButton.Position = UDim2.new(0, 8, 1, -25)
-saveButton.Size = UDim2.new(0.48, -4, 0, 22)
-saveButton.BackgroundColor3 = Color3.fromRGB(65, 95, 155)
-saveButton.TextColor3 = Color3.new(1, 1, 1)
-saveButton.Text = "SAVE INSTANCE"
-saveButton.Font = Enum.Font.GothamBold
-saveButton.TextSize = 11
-saveButton.Parent = gui
-
-local refreshButton = Instance.new("TextButton")
-refreshButton.Position = UDim2.new(0.5, 2, 1, -25)
-refreshButton.Size = UDim2.new(0.5, -10, 0, 22)
-refreshButton.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
-refreshButton.TextColor3 = Color3.new(1, 1, 1)
-refreshButton.Text = "REFRESH"
-refreshButton.Font = Enum.Font.GothamBold
-refreshButton.TextSize = 11
-refreshButton.Parent = gui
-
-local selectedObject = nil
+local player = Players.LocalPlayer
 local savedObjects = {}
+local selectedObject = nil
 
-local function clear(container)
-    for _, child in ipairs(container:GetChildren()) do
-        if child:IsA("GuiObject") then
+local gui = Instance.new("ScreenGui")
+gui.Name = "BExplorerV3"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function create(class, props, parent)
+    local obj = Instance.new(class)
+    for key, value in pairs(props) do
+        obj[key] = value
+    end
+    obj.Parent = parent
+    return obj
+end
+
+local main = create("Frame", {
+    Size = UDim2.fromOffset(750, 470),
+    Position = UDim2.new(0.5, -375, 0.5, -235),
+    BackgroundColor3 = Color3.fromRGB(25, 25, 30),
+    BorderSizePixel = 0
+}, gui)
+
+create("UICorner", {CornerRadius = UDim.new(0, 7)}, main)
+
+local header = create("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 38),
+    BackgroundColor3 = Color3.fromRGB(35, 35, 43),
+    Text = "  BEXPLORER V3",
+    TextColor3 = Color3.fromRGB(255,255,255),
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Font = Enum.Font.GothamBold,
+    TextSize = 15
+}, main)
+
+local search = create("TextBox", {
+    Position = UDim2.fromOffset(10, 48),
+    Size = UDim2.new(1, -20, 0, 30),
+    BackgroundColor3 = Color3.fromRGB(43,43,51),
+    TextColor3 = Color3.new(1,1,1),
+    PlaceholderText = "Search...",
+    Text = "",
+    ClearTextOnFocus = false,
+    Font = Enum.Font.Gotham,
+    TextSize = 13
+}, main)
+
+local explorer = create("ScrollingFrame", {
+    Position = UDim2.fromOffset(10, 88),
+    Size = UDim2.new(0.49, -10, 1, -140),
+    BackgroundColor3 = Color3.fromRGB(31,31,37),
+    BorderSizePixel = 0,
+    ScrollBarThickness = 5,
+    CanvasSize = UDim2.new()
+}, main)
+
+local properties = create("ScrollingFrame", {
+    Position = UDim2.new(0.5, 0, 0, 88),
+    Size = UDim2.new(0.5, -10, 1, -140),
+    BackgroundColor3 = Color3.fromRGB(31,31,37),
+    BorderSizePixel = 0,
+    ScrollBarThickness = 5,
+    CanvasSize = UDim2.new()
+}, main)
+
+local explorerLayout = create("UIListLayout", {
+    Padding = UDim.new(0, 2)
+}, explorer)
+
+local propertyLayout = create("UIListLayout", {
+    Padding = UDim.new(0, 3)
+}, properties)
+
+local status = create("TextLabel", {
+    Position = UDim2.new(0, 10, 1, -43),
+    Size = UDim2.new(1, -20, 0, 18),
+    BackgroundTransparency = 1,
+    Text = "Ready",
+    TextColor3 = Color3.fromRGB(170,170,180),
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Font = Enum.Font.Gotham,
+    TextSize = 11
+}, main)
+
+local save = create("TextButton", {
+    Position = UDim2.new(0, 10, 1, -23),
+    Size = UDim2.new(0.49, -5, 0, 20),
+    BackgroundColor3 = Color3.fromRGB(65,95,155),
+    Text = "ADD TO SAVED LIST",
+    TextColor3 = Color3.new(1,1,1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 11
+}, main)
+
+local refresh = create("TextButton", {
+    Position = UDim2.new(0.5, 0, 1, -23),
+    Size = UDim2.new(0.5, -10, 0, 20),
+    BackgroundColor3 = Color3.fromRGB(55,55,65),
+    Text = "REFRESH",
+    TextColor3 = Color3.new(1,1,1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 11
+}, main)
+
+local function clear(frame)
+    for _, child in ipairs(frame:GetChildren()) do
+        if child:IsA("GuiObject") and child ~= explorerLayout
+            and child ~= propertyLayout then
             child:Destroy()
         end
     end
 end
 
-local function makeRow(parent, text, callback)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -5, 0, 23)
-    button.BackgroundColor3 = Color3.fromRGB(42, 42, 49)
-    button.TextColor3 = Color3.fromRGB(225, 225, 230)
-    button.Text = text
-    button.TextXAlignment = Enum.TextXAlignment.Left
-    button.Font = Enum.Font.Gotham
-    button.TextSize = 11
-    button.Parent = parent
+local function row(parent, text, callback)
+    local button = create("TextButton", {
+        Size = UDim2.new(1, -6, 0, 23),
+        BackgroundColor3 = Color3.fromRGB(43,43,51),
+        TextColor3 = Color3.fromRGB(225,225,230),
+        Text = text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Font = Enum.Font.Gotham,
+        TextSize = 11
+    }, parent)
+
     button.MouseButton1Click:Connect(callback)
     return button
 end
@@ -144,14 +142,12 @@ end
 local function showProperties(object)
     clear(properties)
 
-    if not object then
-        return
-    end
+    if not object then return end
 
     local fields = {
         "Name",
         "ClassName",
-        "Archivable",
+        "Archivable"
     }
 
     if object:IsA("BasePart") then
@@ -161,40 +157,34 @@ local function showProperties(object)
         table.insert(fields, "Reflectance")
     end
 
-    if object:IsA("GuiObject") then
-        table.insert(fields, "Visible")
-        table.insert(fields, "BackgroundTransparency")
-    end
-
     for _, property in ipairs(fields) do
         local success, value = pcall(function()
             return object[property]
         end)
 
         if success then
-            local row = makeRow(properties,
-                property .. " : " .. tostring(value),
+            row(properties, property .. " : " .. tostring(value),
                 function()
-                    if property == "Name" then
-                        local box = Instance.new("TextBox")
-                        box.Size = UDim2.new(1, -8, 0, 25)
-                        box.Text = object.Name
-                        box.Parent = properties
-                        box.FocusLost:Connect(function()
-                            if box.Text ~= "" then
-                                object.Name = box.Text
-                            end
-                            box:Destroy()
-                            showProperties(object)
-                        end)
-                    end
-                end
-            )
+                    if property ~= "Name" then return end
+
+                    local input = Instance.new("TextBox")
+                    input.Size = UDim2.new(1, -8, 0, 25)
+                    input.Text = object.Name
+                    input.Parent = properties
+
+                    input.FocusLost:Connect(function()
+                        if input.Text ~= "" then
+                            object.Name = input.Text
+                        end
+                        input:Destroy()
+                        showProperties(object)
+                    end)
+                end)
         end
     end
 
     properties.CanvasSize = UDim2.new(
-        0, 0, 0, propLayout.AbsoluteContentSize.Y + 10
+        0, 0, 0, propertyLayout.AbsoluteContentSize.Y + 10
     )
 end
 
@@ -204,92 +194,93 @@ local function refreshExplorer()
     local query = string.lower(search.Text)
     local count = 0
 
-    local function addObject(object, depth)
-        if query ~= "" and not string.find(
-            string.lower(object.Name), query, 1, true
-        ) then
-            return
-        end
-
-        local indent = string.rep("   ", math.min(depth, 8))
-        local text = indent .. object.Name .. "  [" .. object.ClassName .. "]"
-
-        makeRow(explorer, text, function()
-            selectedObject = object
-            Selection:Set({object})
-            showProperties(object)
-            status.Text = "Selected: " .. object:GetFullName()
-        end)
-
-        count += 1
-    end
-
     local function walk(parent, depth)
-        for _, child in ipairs(parent:GetChildren()) do
-            addObject(child, depth)
-            if query == "" then
-                walk(child, depth + 1)
+        for _, object in ipairs(parent:GetChildren()) do
+            local matches = query == ""
+                or string.find(string.lower(object.Name), query, 1, true)
+
+            if matches then
+                count += 1
+
+                row(explorer,
+                    string.rep("  ", math.min(depth, 8))
+                    .. object.Name .. " [" .. object.ClassName .. "]",
+                    function()
+                        selectedObject = object
+                        showProperties(object)
+                        status.Text = object:GetFullName()
+                    end
+                )
             end
+
+            walk(object, depth + 1)
         end
     end
 
     walk(game, 0)
 
     explorer.CanvasSize = UDim2.new(
-        0, 0, 0, layout.AbsoluteContentSize.Y + 10
+        0, 0, 0, explorerLayout.AbsoluteContentSize.Y + 10
     )
 
-    status.Text = "Instances displayed: " .. count
+    status.Text = "Objects displayed: " .. count
 end
 
-search:GetPropertyChangedSignal("Text"):Connect(refreshExplorer)
-refreshButton.MouseButton1Click:Connect(refreshExplorer)
-
-saveButton.MouseButton1Click:Connect(function()
+save.MouseButton1Click:Connect(function()
     if not selectedObject then
-        status.Text = "Select an instance first!"
+        status.Text = "Select an object first."
         return
     end
 
     if not selectedObject.Archivable then
-        status.Text = "This instance is not Archivable!"
+        status.Text = "Object is not Archivable."
         return
     end
 
-    local success, result = pcall(function()
+    local success, clone = pcall(function()
         return selectedObject:Clone()
     end)
 
-    if not success or not result then
-        status.Text = "Could not clone instance."
-        return
-    end
-
-    table.insert(savedObjects, result)
-
-    Selection:Set({result})
-
-    local saveSuccess, saveError = pcall(function()
-        plugin:PromptSaveSelectionAsync("BExplorer_Instance.rbxm")
-    end)
-
-    if saveSuccess then
-        status.Text = "Save dialog opened. Saved items: " .. #savedObjects
+    if success and clone then
+        table.insert(savedObjects, clone)
+        status.Text = "Added to temporary list: " .. #savedObjects
     else
-        status.Text = "Save dialog error: " .. tostring(saveError)
+        status.Text = "Could not clone object."
     end
 end)
 
-Selection.SelectionChanged:Connect(function()
-    local current = Selection:Get()
-    if current[1] then
-        selectedObject = current[1]
-        showProperties(selectedObject)
-    end
-end)
-
-openButton.Click:Connect(function()
-    widget.Enabled = not widget.Enabled
-end)
+refresh.MouseButton1Click:Connect(refreshExplorer)
+search:GetPropertyChangedSignal("Text"):Connect(refreshExplorer)
 
 refreshExplorer()
+
+-- Drag window
+local dragging = false
+local dragStart
+local startPosition
+
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPosition = main.Position
+    end
+end)
+
+header.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end
+end)
